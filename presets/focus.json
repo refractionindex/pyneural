@@ -1,0 +1,32 @@
+{
+  "name": "focus",
+  "duration": 600,
+  "sample_rate": 44100,
+  "master_volume": [
+    {"t": 0, "value": 0.0},
+    {"t": 4, "value": 0.82},
+    {"t": 596, "value": 0.8},
+    {"t": 600, "value": 0.0}
+  ],
+  "layers": [
+    {
+      "id": "binaural-1",
+      "type": "binaural",
+      "name": "Beta drive",
+      "muted": false,
+      "carrier": [
+        {"t": 0, "value": 240},
+        {"t": 600, "value": 240}
+      ],
+      "beat": [
+        {"t": 0, "value": 14.0},
+        {"t": 60, "value": 16.0},
+        {"t": 600, "value": 18.0}
+      ],
+      "volume": [
+        {"t": 0, "value": 0.5},
+        {"t": 600, "value": 0.5}
+      ]
+    }
+  ]
+}

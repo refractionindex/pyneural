@@ -1,0 +1,44 @@
+{
+  "name": "sleep",
+  "duration": 600,
+  "sample_rate": 44100,
+  "master_volume": [
+    {"t": 0, "value": 0.0},
+    {"t": 8, "value": 0.75},
+    {"t": 540, "value": 0.7},
+    {"t": 600, "value": 0.0}
+  ],
+  "layers": [
+    {
+      "id": "binaural-1",
+      "type": "binaural",
+      "name": "Delta descent",
+      "muted": false,
+      "carrier": [
+        {"t": 0, "value": 180},
+        {"t": 600, "value": 160}
+      ],
+      "beat": [
+        {"t": 0, "value": 8.0},
+        {"t": 180, "value": 5.0},
+        {"t": 360, "value": 3.0},
+        {"t": 600, "value": 2.0}
+      ],
+      "volume": [
+        {"t": 0, "value": 0.5},
+        {"t": 600, "value": 0.45}
+      ]
+    },
+    {
+      "id": "noise-1",
+      "type": "noise",
+      "name": "Pink bed",
+      "muted": false,
+      "noise_type": "pink",
+      "volume": [
+        {"t": 0, "value": 0.12},
+        {"t": 600, "value": 0.16}
+      ]
+    }
+  ]
+}

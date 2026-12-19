@@ -1,0 +1,45 @@
+{
+  "name": "demo",
+  "duration": 30,
+  "sample_rate": 44100,
+  "master_volume": [
+    {"t": 0, "value": 0.0},
+    {"t": 1.5, "value": 0.85},
+    {"t": 28, "value": 0.8},
+    {"t": 30, "value": 0.0}
+  ],
+  "layers": [
+    {
+      "id": "binaural-1",
+      "type": "binaural",
+      "name": "Ramp demo",
+      "muted": false,
+      "carrier": [
+        {"t": 0, "value": 180},
+        {"t": 15, "value": 220},
+        {"t": 30, "value": 200}
+      ],
+      "beat": [
+        {"t": 0, "value": 14.0},
+        {"t": 10, "value": 10.0},
+        {"t": 20, "value": 6.0},
+        {"t": 30, "value": 4.0}
+      ],
+      "volume": [
+        {"t": 0, "value": 0.55},
+        {"t": 30, "value": 0.5}
+      ]
+    },
+    {
+      "id": "noise-1",
+      "type": "noise",
+      "name": "Soft pink",
+      "muted": false,
+      "noise_type": "pink",
+      "volume": [
+        {"t": 0, "value": 0.08},
+        {"t": 30, "value": 0.12}
+      ]
+    }
+  ]
+}

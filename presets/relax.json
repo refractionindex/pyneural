@@ -1,0 +1,32 @@
+{
+  "name": "relax",
+  "duration": 600,
+  "sample_rate": 44100,
+  "master_volume": [
+    {"t": 0, "value": 0.0},
+    {"t": 6, "value": 0.8},
+    {"t": 590, "value": 0.75},
+    {"t": 600, "value": 0.0}
+  ],
+  "layers": [
+    {
+      "id": "binaural-1",
+      "type": "binaural",
+      "name": "Alpha rest",
+      "muted": false,
+      "carrier": [
+        {"t": 0, "value": 220},
+        {"t": 600, "value": 200}
+      ],
+      "beat": [
+        {"t": 0, "value": 12.0},
+        {"t": 90, "value": 10.0},
+        {"t": 600, "value": 9.0}
+      ],
+      "volume": [
+        {"t": 0, "value": 0.52},
+        {"t": 600, "value": 0.5}
+      ]
+    }
+  ]
+}

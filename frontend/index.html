@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pyneural — Binaural Beats Suite</title>
+    <script>
+      try {
+        const theme = localStorage.getItem("pyneural-theme");
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.setAttribute("data-bs-theme", theme);
+        }
+      } catch (_err) {}
+    </script>
+    <link rel="stylesheet" href="/static/vendor/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="/static/vendor/overlayscrollbars/overlayscrollbars.min.css" />
+    <link rel="stylesheet" href="/static/vendor/adminlte/css/adminlte.min.css" />
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
+    <div class="app-wrapper">
+      <nav class="app-header navbar navbar-expand bg-body border-bottom">
+        <div class="container-fluid">
+          <ul class="navbar-nav">
+            <li class="nav-item">
+              <a class="nav-link" data-lte-toggle="sidebar" href="#" role="button" aria-label="Toggle sidebar">
+                <i class="bi bi-list"></i>
+              </a>
+            </li>
+            <li class="nav-item d-none d-md-flex align-items-center ms-2">
+              <span class="navbar-text text-warning-emphasis">
+                <i class="bi bi-headphones me-1"></i>
+                Headphones required
+              </span>
+            </li>
+          </ul>
+          <ul class="navbar-nav ms-auto align-items-center gap-2">
+            <li class="nav-item">
+              <button class="btn btn-outline-secondary btn-sm" id="btn-theme" type="button" title="Toggle color mode">
+                <i class="bi bi-circle-half"></i>
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="btn btn-outline-secondary btn-sm" id="btn-new" type="button">New</button>
+            </li>
+            <li class="nav-item">
+              <button class="btn btn-outline-primary btn-sm" id="btn-save" type="button">Save</button>
+            </li>
+            <li class="nav-item">
+              <button class="btn btn-primary btn-sm" id="btn-export" type="button">Export WAV</button>
+            </li>
+          </ul>
+        </div>
+      </nav>
+
+      <aside class="app-sidebar bg-body-secondary shadow" data-bs-theme="dark">
+        <div class="sidebar-brand">
+          <a href="/" class="brand-link">
+            <i class="bi bi-soundwave brand-image opacity-75"></i>
+            <span class="brand-text fw-light">Pyneural</span>
+          </a>
+        </div>
+        <div class="sidebar-wrapper">
+          <div class="sidebar-pane">
+            <div class="layers-head">
+              <span class="text-uppercase small text-secondary">Layers</span>
+              <div class="layers-add">
+                <button class="btn btn-outline-light btn-sm" id="btn-add-binaural" type="button">+ Binaural</button>
+                <button class="btn btn-outline-light btn-sm" id="btn-add-noise" type="button">+ Noise</button>
+              </div>
+            </div>
+            <ul id="layer-list" class="list-group layer-list"></ul>
+
+            <div class="session-block">
+              <div class="text-uppercase small text-secondary mb-2">Session</div>
+              <label class="form-label small mb-1" for="duration-input">Duration (s)</label>
+              <input class="form-control form-control-sm mb-2" id="duration-input" type="number" min="1" max="7200" step="1" />
+              <label class="form-label small mb-1" for="sample-rate">Sample rate</label>
+              <select class="form-select form-select-sm" id="sample-rate">
+                <option value="8000">8000</option>
+                <option value="22050">22050</option>
+                <option value="44100" selected>44100</option>
+                <option value="48000">48000</option>
+              </select>
+            </div>
+
+            <div id="layer-inspector" class="pb-3"></div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="app-main">
+        <div class="app-content-header">
+          <div class="container-fluid">
+            <div class="row g-2 align-items-end">
+              <div class="col-lg-4">
+                <h3 class="mb-0">Timeline</h3>
+                <div class="text-secondary small">Edit curves, then play the same graph.</div>
+              </div>
+              <div class="col-lg-8">
+                <div class="row g-2 justify-content-lg-end">
+                  <div class="col-sm-4 col-lg-3">
+                    <label class="form-label small mb-1" for="preset-select">Preset</label>
+                    <select class="form-select form-select-sm" id="preset-select">
+                      <option value="">Load preset…</option>
+                    </select>
+                  </div>
+                  <div class="col-sm-4 col-lg-3">
+                    <label class="form-label small mb-1" for="session-select">Saved</label>
+                    <select class="form-select form-select-sm" id="session-select">
+                      <option value="">Load session…</option>
+                    </select>
+                  </div>
+                  <div class="col-sm-4 col-lg-3">
+                    <label class="form-label small mb-1" for="session-name">Name</label>
+                    <input class="form-control form-control-sm" id="session-name" type="text" maxlength="64" value="untitled" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="app-content">
+          <div class="container-fluid">
+            <div class="card shadow-sm graph-card">
+              <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                <div class="d-flex flex-wrap gap-2" id="curve-toggles"></div>
+                <div class="btn-group btn-group-sm" id="curve-edit"></div>
+              </div>
+              <div class="card-body p-0">
+                <div class="graph-wrap">
+                  <canvas id="graph"></canvas>
+                </div>
+              </div>
+              <div class="card-footer">
+                <div class="readout small text-secondary mb-2" id="readout"></div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <button class="btn btn-primary btn-sm" id="btn-play" type="button">
+                    <i class="bi bi-play-fill"></i> Play
+                  </button>
+                  <button class="btn btn-outline-secondary btn-sm" id="btn-pause" type="button">
+                    <i class="bi bi-pause-fill"></i> Pause
+                  </button>
+                  <button class="btn btn-outline-secondary btn-sm" id="btn-stop" type="button">
+                    <i class="bi bi-stop-fill"></i> Stop
+                  </button>
+                  <div class="form-check mb-0 ms-1">
+                    <input class="form-check-input" id="loop-toggle" type="checkbox" />
+                    <label class="form-check-label" for="loop-toggle">Loop</label>
+                  </div>
+                  <span class="ms-auto font-monospace" id="time-label">0:00 / 0:00</span>
+                  <span id="status-label" class="badge text-bg-secondary">Ready</span>
+                </div>
+                <p class="text-secondary small mb-0 mt-2">
+                  Click the graph to add a point on the selected curve. Drag a point to reshape it.
+                  Delete removes the selected point. Click the time axis, drag the playhead, or Alt-click to seek.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <footer class="app-footer">
+        <div class="float-end d-none d-sm-inline">Offline AdminLTE shell</div>
+        <strong>Pyneural</strong>
+        <span class="text-secondary"> — binaural beats creation suite</span>
+      </footer>
+    </div>
+
+    <audio id="player" preload="auto"></audio>
+    <script src="/static/vendor/popper/popper.min.js"></script>
+    <script src="/static/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="/static/vendor/overlayscrollbars/overlayscrollbars.browser.es6.min.js"></script>
+    <script src="/static/vendor/adminlte/js/adminlte.min.js"></script>
+    <script src="/static/graph.js"></script>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,43 @@
+{
+  "name": "meditation",
+  "duration": 600,
+  "sample_rate": 44100,
+  "master_volume": [
+    {"t": 0, "value": 0.0},
+    {"t": 10, "value": 0.8},
+    {"t": 580, "value": 0.75},
+    {"t": 600, "value": 0.0}
+  ],
+  "layers": [
+    {
+      "id": "binaural-1",
+      "type": "binaural",
+      "name": "Theta field",
+      "muted": false,
+      "carrier": [
+        {"t": 0, "value": 210},
+        {"t": 600, "value": 210}
+      ],
+      "beat": [
+        {"t": 0, "value": 7.5},
+        {"t": 120, "value": 6.0},
+        {"t": 600, "value": 5.5}
+      ],
+      "volume": [
+        {"t": 0, "value": 0.5},
+        {"t": 600, "value": 0.5}
+      ]
+    },
+    {
+      "id": "noise-1",
+      "type": "noise",
+      "name": "Brown bed",
+      "muted": false,
+      "noise_type": "brown",
+      "volume": [
+        {"t": 0, "value": 0.14},
+        {"t": 600, "value": 0.14}
+      ]
+    }
+  ]
+}
