@@ -10,6 +10,8 @@ Pyneural is a sound tool. It is not a medical device and does not diagnose, trea
 
 Source code: [https://github.com/refractionindex/pyneural](https://github.com/refractionindex/pyneural)
 
+![Pyneural timeline editor with carrier, beat, and volume curves](docs/screenshot.png)
+
 ## What it does
 
 - Edit a session on one timeline: carrier frequency, beat frequency, layer volume, noise volume, and master volume.
@@ -24,7 +26,7 @@ The browser is the editor. Python validates the session and synthesizes the ster
 
 1. The editor stores a session as control points on each curve: time and value.
 2. When you press Play, the browser sends that session to the local Python server.
-3. The server interpolates every curve, generates the left and right channels, and writes a WAV file.
+3. The server interpolates every curve, generates the left and right channels in chunks, and writes a WAV file. Chunked rendering keeps memory use flat, including for long sessions.
 4. The browser plays the WAV. The graph playhead follows the audio clock.
 5. After you edit a curve, the next Play renders the session again.
 
@@ -179,6 +181,7 @@ Session names may use letters, numbers, dots, underscores, and hyphens.
 - `pyneural` — launcher for Linux and macOS
 - `backend/` — local server, session validation, and synthesis
 - `frontend/` — timeline editor
+- `docs/screenshot.png` — editor screenshot
 - `frontend/vendor/` — AdminLTE, Bootstrap, Bootstrap Icons, and OverlayScrollbars
 - `presets/` — demo, sleep, meditation, relax, and focus sessions
 - `sessions/` — saved session JSON
