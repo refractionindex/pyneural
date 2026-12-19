@@ -8,6 +8,8 @@ A binaural beat is heard when each ear receives a steady tone at a slightly diff
 
 Pyneural is a sound tool. It is not a medical device and does not diagnose, treat, or prevent any condition.
 
+Source code: [https://github.com/refractionindex/pyneural](https://github.com/refractionindex/pyneural)
+
 ## What it does
 
 - Edit a session on one timeline: carrier frequency, beat frequency, layer volume, noise volume, and master volume.
@@ -62,11 +64,11 @@ The editor itself does not need a CDN. AdminLTE, Bootstrap, and the other fronte
 Clone the repository, or download and unpack the source archive. Then open a terminal in the project folder, the folder that contains `install.sh` and `install.bat`.
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/refractionindex/pyneural.git
 cd pyneural
 ```
 
-Replace `<repository-url>` with the GitHub URL for this project.
+The source archive is available from the same repository if you prefer to download a zip.
 
 ### 2. Run the installer
 
