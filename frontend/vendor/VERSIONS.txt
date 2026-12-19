@@ -1,7 +1,6 @@
 Vendored frontend assets for offline use.
 
 admin-lte 4.10.5
-bootstrap 5.3.8 (JS bundle; CSS is included in AdminLTE)
-@popperjs/core 2.11.8
+bootstrap 5.3.8 (JS bundle includes Popper; CSS is included in AdminLTE)
 bootstrap-icons 1.13.1
 overlayscrollbars 2.11.0

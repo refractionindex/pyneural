@@ -477,9 +477,9 @@ function stop() {
 
 async function refreshLists() {
   const presets = await api("/api/presets");
-  els.preset.innerHTML = `<option value="">Load preset…</option>` + presets.map((p) => `<option value="${p.name}">${p.label}</option>`).join("");
+  els.preset.innerHTML = `<option value="">Load preset…</option>` + presets.map((p) => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.label)}</option>`).join("");
   const sessions = await api("/api/sessions");
-  els.saved.innerHTML = `<option value="">Load session…</option>` + sessions.map((s) => `<option value="${s.name}">${s.name}</option>`).join("");
+  els.saved.innerHTML = `<option value="">Load session…</option>` + sessions.map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`).join("");
 }
 
 async function loadPreset(name) {
