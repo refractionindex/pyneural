@@ -519,19 +519,15 @@ async function saveSession() {
 async function exportWav() {
   setStatus("Exporting…", "busy");
   try {
-    const res = await fetch("/api/export", {
+    const rendered = await api("/api/render", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(state.session),
     });
-    if (!res.ok) throw new Error("Export failed");
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url;
+    a.href = rendered.url;
     a.download = `${state.session.name || "session"}.wav`;
     a.click();
-    URL.revokeObjectURL(url);
     setStatus("Exported WAV");
   } catch (err) {
     setStatus(err.message || "Export failed", "error");
