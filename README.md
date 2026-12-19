@@ -8,8 +8,6 @@ A binaural beat is heard when each ear receives a steady tone at a slightly diff
 
 Pyneural is a sound tool. It is not a medical device and does not diagnose, treat, or prevent any condition.
 
-Source code: [https://github.com/refractionindex/pyneural](https://github.com/refractionindex/pyneural)
-
 ![Pyneural timeline editor with carrier, beat, and volume curves](docs/screenshot.png)
 
 ## What it does
