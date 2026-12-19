@@ -1,5 +1,6 @@
 .venv/
 venv/
+Pyneural.bat
 __pycache__/
 *.py[cod]
 *.egg-info/

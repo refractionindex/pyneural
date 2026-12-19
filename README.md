@@ -14,18 +14,43 @@ Pyneural is a sound tool. It is not a medical device and does not diagnose, trea
 
 ## Install and run
 
+From the project folder:
+
+**Linux or macOS**
+
+```bash
+chmod +x install.sh pyneural
+./install.sh
+```
+
+**Windows**
+
+```bat
+install.bat
+```
+
+The installer creates a local `.venv`, installs dependencies, writes a launcher, starts the editor, and opens the browser. If port 8000 is already in use, Pyneural picks the next free port and prints the address.
+
+Install without starting the app:
+
+```bash
+./install.sh --no-launch
+```
+
+Start it later:
+
+```bash
+./pyneural
+```
+
+On Windows, use `Pyneural.bat`.
+
+Manual setup is also available:
+
 ```bash
 uv venv
 uv pip install -e .
 uv run pyneural
-```
-
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
-
-The same server can be started with:
-
-```bash
-uv run uvicorn backend.app:app --host 127.0.0.1 --port 8000
 ```
 
 The app vendors its frontend libraries, so the editor runs without a CDN.
