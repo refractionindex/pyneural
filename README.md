@@ -17,8 +17,10 @@ Source code: [https://github.com/refractionindex/pyneural](https://github.com/re
 - Edit a session on one timeline: carrier frequency, beat frequency, layer volume, noise volume, and master volume.
 - Stack several binaural and noise layers, and mute or remove them.
 - Play, pause, stop, seek, and loop the rendered audio while watching the playhead.
+- Shift-drag on the graph to select a loop region. With Loop on, playback repeats that range.
 - Start from presets for demo, sleep, meditation, relax, and focus.
 - Save a session as JSON and export the same render as a WAV file.
+- Build a playlist from presets and saved sessions, play it in order or shuffled, save it, and export the tracks as a ZIP or one combined WAV.
 
 The browser is the editor. Python validates the session and synthesizes the stereo audio. Preview and export use the same synthesizer, so the downloaded file matches what you heard.
 
@@ -160,8 +162,25 @@ The default address is [http://127.0.0.1:8000](http://127.0.0.1:8000). If that p
 5. Press Play. The status badge shows Rendering, then Playing. The playhead moves across the graph.
 6. Click the time axis, drag the playhead, or Alt-click the graph to seek.
 7. Use Export WAV to download the session, or Save to store it under `sessions/`.
+8. Check Loop to repeat the session. Shift-drag on the graph to mark a loop region, then press Play. Clear region removes the selection. Export WAV still writes the full session.
 
 Session names may use letters, numbers, dots, underscores, and hyphens.
+
+## Playlists
+
+Use the Playlist card under the timeline to queue tracks and play them without switching files by hand.
+
+1. Choose a preset or a saved session and press Add. Add current session saves the editor session first if it is not already stored as a session or preset, then adds it.
+2. Reorder tracks with Up and Down, or Remove a track you no longer want.
+3. Enter a playlist name and press Save playlist. Saved playlists appear in the Load list and are stored under `playlists/`.
+4. Press Play playlist. Each track loads into the timeline, renders, and plays. The current item is highlighted. Previous and Next move through the play order.
+5. Turn on Shuffle to play a random order. Shuffle is rebuilt when you enable it and when Play playlist starts with Shuffle on.
+6. Turn on Loop playlist to wrap from the last track back to the first. Session Loop is ignored while a playlist is playing.
+7. Export tracks downloads a ZIP of WAV files, one per track. Export combined WAV downloads a single file with the tracks joined in playlist order.
+
+If a saved session or preset is missing, the playlist marks that track as missing and skips it during playback. Editing curves, pressing Stop, loading another session, or starting a new session leaves playlist mode. Play on the main transport still plays the current session.
+
+Playlist names use the same characters as session names: letters, numbers, dots, underscores, and hyphens.
 
 ## Troubleshooting
 
@@ -185,6 +204,7 @@ Session names may use letters, numbers, dots, underscores, and hyphens.
 - `frontend/vendor/` — AdminLTE, Bootstrap, Bootstrap Icons, and OverlayScrollbars
 - `presets/` — demo, sleep, meditation, relax, and focus sessions
 - `sessions/` — saved session JSON
+- `playlists/` — saved playlist JSON
 - `cache/` — rendered preview WAVs
 
 ## License
