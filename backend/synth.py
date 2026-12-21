@@ -160,6 +160,105 @@ def write_wav_header(wav: wave.Wave_write, sample_rate: int) -> None:
     wav.setframerate(sample_rate)
 
 
+def wav_info(path: Path) -> tuple[int, int]:
+    """Return (sample_rate, frame_count) for a stereo 16-bit WAV."""
+    with wave.open(str(path), "rb") as wav:
+        if wav.getnchannels() != 2 or wav.getsampwidth() != 2:
+            raise ValueError(f"{path.name} must be a stereo 16-bit WAV")
+        return wav.getframerate(), wav.getnframes()
+
+
+def _dst_frame_count(n_src: int, src_rate: int, dst_rate: int) -> int:
+    if n_src <= 0:
+        return 0
+    if src_rate == dst_rate:
+        return n_src
+    return max(1, int(round(n_src * dst_rate / src_rate)))
+
+
+def iter_wav_frames(path: Path, dst_rate: int, chunk_samples: int = CHUNK_SAMPLES):
+    """Yield stereo int16 frames, resampling to dst_rate when needed."""
+    chunk = max(1, int(chunk_samples))
+    with wave.open(str(path), "rb") as wav:
+        if wav.getnchannels() != 2 or wav.getsampwidth() != 2:
+            raise ValueError(f"{path.name} must be a stereo 16-bit WAV")
+        src_rate = wav.getframerate()
+        n_src = wav.getnframes()
+        if src_rate == dst_rate:
+            while True:
+                raw = wav.readframes(chunk)
+                if not raw:
+                    break
+                yield np.frombuffer(raw, dtype="<i2").reshape(-1, 2).copy()
+            return
+
+        n_dst = _dst_frame_count(n_src, src_rate, dst_rate)
+        if n_dst == 0 or n_src == 0:
+            return
+
+        buf = np.zeros((0, 2), dtype=np.int16)
+        buf_start = 0
+        src_eof = False
+
+        def ensure_until(src_index: int) -> None:
+            nonlocal buf, src_eof
+            need_end = min(n_src - 1, max(0, src_index))
+            while not src_eof and (buf.shape[0] == 0 or buf_start + buf.shape[0] - 1 < need_end):
+                raw = wav.readframes(chunk)
+                if not raw:
+                    src_eof = True
+                    break
+                block = np.frombuffer(raw, dtype="<i2").reshape(-1, 2)
+                buf = block.copy() if buf.shape[0] == 0 else np.concatenate([buf, block], axis=0)
+
+        for out_start in range(0, n_dst, chunk):
+            count = min(chunk, n_dst - out_start)
+            if n_dst == 1 or n_src == 1:
+                positions = np.zeros(count, dtype=np.float64)
+            else:
+                positions = (out_start + np.arange(count, dtype=np.float64)) * (n_src - 1) / (n_dst - 1)
+            i0 = np.floor(positions).astype(np.int64)
+            i1 = np.minimum(i0 + 1, n_src - 1)
+            ensure_until(int(i1[-1]))
+            drop = int(i0[0]) - buf_start
+            if drop > 0:
+                buf = buf[drop:]
+                buf_start += drop
+            if buf.shape[0] == 0:
+                break
+            local0 = np.clip(i0 - buf_start, 0, buf.shape[0] - 1)
+            local1 = np.clip(i1 - buf_start, 0, buf.shape[0] - 1)
+            frac = (positions - i0).reshape(-1, 1)
+            mixed = buf[local0].astype(np.float64) * (1.0 - frac) + buf[local1].astype(np.float64) * frac
+            yield np.clip(np.rint(mixed), -32768, 32767).astype(np.int16)
+
+
+def concatenate_wavs(paths: list[Path], dest: Path, chunk_samples: int = CHUNK_SAMPLES) -> dict[str, Any]:
+    """Concatenate stereo WAVs into dest, resampling later tracks to the first sample rate."""
+    chunk = max(1, int(chunk_samples))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if not paths:
+        sample_rate = 44100
+        frames = 0
+        tmp = dest.with_suffix(".wav.tmp")
+        with wave.open(str(tmp), "wb") as wav:
+            write_wav_header(wav, sample_rate)
+        tmp.replace(dest)
+        return {"path": str(dest), "sample_rate": sample_rate, "frames": frames}
+
+    sample_rate, _ = wav_info(paths[0])
+    frames = 0
+    tmp = dest.with_suffix(".wav.tmp")
+    with wave.open(str(tmp), "wb") as wav:
+        write_wav_header(wav, sample_rate)
+        for path in paths:
+            for block in iter_wav_frames(path, sample_rate, chunk):
+                wav.writeframes(block.tobytes())
+                frames += int(block.shape[0])
+    tmp.replace(dest)
+    return {"path": str(dest), "sample_rate": sample_rate, "frames": frames}
+
+
 def render_wav(session: dict[str, Any], path: Path, chunk_samples: int = CHUNK_SAMPLES) -> dict[str, Any]:
     """Synthesize a session in chunks and write a stereo WAV."""
     session = validate_session(session)

@@ -3,21 +3,27 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import sys
 import socket
+import tempfile
 import threading
 import time
 import urllib.error
 import urllib.request
 import webbrowser
+import zipfile
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 
+from backend.playlist import PlaylistError, safe_playlist_name, validate_playlist
 from backend.session import (
     SessionError,
     default_session,
@@ -25,12 +31,13 @@ from backend.session import (
     safe_session_name,
     validate_session,
 )
-from backend.synth import render_wav, session_digest
+from backend.synth import concatenate_wavs, render_wav, session_digest, wav_info
 
 ROOT = Path(__file__).resolve().parent.parent
 FRONTEND = ROOT / "frontend"
 PRESETS = ROOT / "presets"
 SESSIONS = ROOT / "sessions"
+PLAYLISTS = ROOT / "playlists"
 CACHE = ROOT / "cache"
 
 PRESET_ORDER = ("demo", "sleep", "meditation", "relax", "focus")
@@ -42,6 +49,7 @@ app = FastAPI(title="Pyneural", version="0.1.0")
 
 def _ensure_dirs() -> None:
     SESSIONS.mkdir(parents=True, exist_ok=True)
+    PLAYLISTS.mkdir(parents=True, exist_ok=True)
     CACHE.mkdir(parents=True, exist_ok=True)
 
 
@@ -80,6 +88,170 @@ def _session_path(name: str) -> Path:
     except SessionError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return SESSIONS / f"{safe}.json"
+
+
+def _playlist_path(name: str) -> Path:
+    try:
+        safe = safe_playlist_name(name)
+    except PlaylistError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    path = (PLAYLISTS / f"{safe}.json").resolve()
+    if path.parent != PLAYLISTS.resolve():
+        raise HTTPException(status_code=400, detail="invalid playlist name")
+    return path
+
+
+def _load_playlist(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=500, detail=f"could not read {path.name}") from exc
+    try:
+        return validate_playlist(data)
+    except PlaylistError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+def _validate_playlist_payload(payload: Any) -> dict[str, Any]:
+    try:
+        return validate_playlist(payload)
+    except PlaylistError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _cached_wav(session: dict[str, Any]) -> Path:
+    digest = session_digest(session)
+    path = CACHE / f"{digest}.wav"
+    if not path.is_file():
+        render_wav(session, path)
+    return path
+
+
+def _resolve_program(source: str, name: str) -> dict[str, Any]:
+    track: dict[str, Any] = {"source": source, "name": name, "session": None, "error": None}
+    try:
+        if source == "preset":
+            path = PRESETS / f"{name}.json"
+            if not path.is_file():
+                track["error"] = "preset not found"
+                return track
+            track["session"] = _load_json(path)
+            return track
+        path = SESSIONS / f"{name}.json"
+        if not path.is_file():
+            track["error"] = "session not found"
+            return track
+        track["session"] = _load_json(path)
+        return track
+    except HTTPException as exc:
+        track["session"] = None
+        track["error"] = str(exc.detail)
+        return track
+
+
+def _resolve_playlist(playlist: dict[str, Any]) -> dict[str, Any]:
+    tracks = [_resolve_program(item["source"], item["name"]) for item in playlist["items"]]
+    missing = [f"{track['source']}:{track['name']}" for track in tracks if track["error"]]
+    return {
+        **playlist,
+        "tracks": tracks,
+        "ok": not missing,
+        "missing": missing,
+    }
+
+
+def _require_resolved_tracks(playlist: dict[str, Any]) -> list[dict[str, Any]]:
+    resolved = _resolve_playlist(playlist)
+    if resolved["missing"]:
+        raise HTTPException(
+            status_code=400,
+            detail="playlist has missing tracks: " + ", ".join(resolved["missing"]),
+        )
+    return resolved["tracks"]
+
+
+def _zip_entry_names(items: list[dict[str, str]]) -> list[str]:
+    used: set[str] = set()
+    names: list[str] = []
+    for item in items:
+        base = item["name"]
+        candidate = f"{base}.wav"
+        n = 2
+        while candidate in used:
+            candidate = f"{base}-{n}.wav"
+            n += 1
+        used.add(candidate)
+        names.append(candidate)
+    return names
+
+
+def _playlist_export_digest(playlist: dict[str, Any], tracks: list[dict[str, Any]]) -> str:
+    payload = {
+        "playlist": playlist,
+        "sessions": [session_digest(track["session"]) for track in tracks],
+    }
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()[:20]
+
+
+def _unlink(path: Path) -> None:
+    path.unlink(missing_ok=True)
+
+
+def _export_tracks_zip(playlist: dict[str, Any]) -> FileResponse:
+    _ensure_dirs()
+    tracks = _require_resolved_tracks(playlist)
+    digest = _playlist_export_digest(playlist, tracks)
+    fd, tmp_name = tempfile.mkstemp(prefix=f"playlist-{digest}-", suffix=".zip", dir=CACHE)
+    os.close(fd)
+    zip_path = Path(tmp_name)
+    entry_names = _zip_entry_names(playlist["items"])
+    try:
+        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for track, entry in zip(tracks, entry_names, strict=True):
+                archive.write(_cached_wav(track["session"]), arcname=entry)
+    except Exception:
+        _unlink(zip_path)
+        raise
+    filename = f"{playlist['name']}-tracks.zip"
+    return FileResponse(
+        zip_path,
+        media_type="application/zip",
+        filename=filename,
+        background=BackgroundTask(_unlink, zip_path),
+    )
+
+
+def _export_combined_wav(playlist: dict[str, Any]) -> FileResponse:
+    _ensure_dirs()
+    tracks = _require_resolved_tracks(playlist)
+    digest = _playlist_export_digest(playlist, tracks)
+    fd, tmp_name = tempfile.mkstemp(prefix=f"playlist-{digest}-", suffix=".wav", dir=CACHE)
+    os.close(fd)
+    wav_path = Path(tmp_name)
+    try:
+        wavs = [_cached_wav(track["session"]) for track in tracks]
+        concatenate_wavs(wavs, wav_path)
+        wav_info(wav_path)
+    except Exception:
+        _unlink(wav_path)
+        raise
+    filename = f"{playlist['name']}.wav"
+    return FileResponse(
+        wav_path,
+        media_type="audio/wav",
+        filename=filename,
+        background=BackgroundTask(_unlink, wav_path),
+    )
+
+
+def _saved_playlist(name: str) -> dict[str, Any]:
+    path = _playlist_path(name)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="playlist not found")
+    playlist = _load_playlist(path)
+    playlist["name"] = path.stem
+    return playlist
 
 
 @app.get("/api/defaults")
@@ -178,6 +350,53 @@ def api_session_put(name: str, payload: dict[str, Any]) -> dict[str, Any]:
     session["name"] = path.stem
     path.write_text(json.dumps(session, indent=2) + "\n", encoding="utf-8")
     return session
+
+
+@app.get("/api/playlists")
+def api_playlists() -> list[dict[str, str]]:
+    _ensure_dirs()
+    names = sorted(p.stem for p in PLAYLISTS.glob("*.json"))
+    return [{"name": name} for name in names]
+
+
+@app.post("/api/playlists/export-tracks")
+def api_playlist_export_tracks_payload(payload: dict[str, Any]) -> FileResponse:
+    return _export_tracks_zip(_validate_playlist_payload(payload))
+
+
+@app.post("/api/playlists/export-combined")
+def api_playlist_export_combined_payload(payload: dict[str, Any]) -> FileResponse:
+    return _export_combined_wav(_validate_playlist_payload(payload))
+
+
+@app.get("/api/playlists/{name}")
+def api_playlist_get(name: str) -> dict[str, Any]:
+    return _saved_playlist(name)
+
+
+@app.put("/api/playlists/{name}")
+def api_playlist_put(name: str, payload: dict[str, Any]) -> dict[str, Any]:
+    _ensure_dirs()
+    playlist = _validate_playlist_payload(payload)
+    path = _playlist_path(name)
+    playlist["name"] = path.stem
+    path.write_text(json.dumps(playlist, indent=2) + "\n", encoding="utf-8")
+    return playlist
+
+
+@app.get("/api/playlists/{name}/resolve")
+def api_playlist_resolve(name: str) -> dict[str, Any]:
+    return _resolve_playlist(_saved_playlist(name))
+
+
+@app.post("/api/playlists/{name}/export-tracks")
+def api_playlist_export_tracks(name: str) -> FileResponse:
+    return _export_tracks_zip(_saved_playlist(name))
+
+
+@app.post("/api/playlists/{name}/export-combined")
+def api_playlist_export_combined(name: str) -> FileResponse:
+    return _export_combined_wav(_saved_playlist(name))
 
 
 @app.get("/")

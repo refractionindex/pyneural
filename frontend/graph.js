@@ -85,6 +85,71 @@ function curveBounds(kind) {
   return [0, 1];
 }
 
+const MIN_LOOP_REGION = 0.25;
+const LOOP_HANDLE_HIT = 8;
+
+function copyLoopRegion(region) {
+  if (!region) return null;
+  return { start: region.start, end: region.end };
+}
+
+function sameLoopRegion(a, b) {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return Math.abs(a.start - b.start) < 1e-9 && Math.abs(a.end - b.end) < 1e-9;
+}
+
+function normalizeLoopRegion(region, duration, { expandTiny = false, origin = null, current = null } = {}) {
+  if (!region && origin == null) return null;
+  const dur = Math.max(0, Number(duration) || 0);
+  if (dur < MIN_LOOP_REGION) return null;
+
+  let start;
+  let end;
+  if (origin != null && current != null) {
+    start = Math.min(origin, current);
+    end = Math.max(origin, current);
+  } else if (region) {
+    start = Number(region.start);
+    end = Number(region.end);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return null;
+    if (start > end) {
+      const swap = start;
+      start = end;
+      end = swap;
+    }
+  } else {
+    return null;
+  }
+
+  start = clamp(start, 0, dur);
+  end = clamp(end, 0, dur);
+
+  if (end - start < MIN_LOOP_REGION) {
+    if (!expandTiny) return null;
+    if (origin != null && current != null && current < origin) {
+      end = clamp(origin, 0, dur);
+      start = end - MIN_LOOP_REGION;
+      if (start < 0) {
+        start = 0;
+        end = MIN_LOOP_REGION;
+      }
+    } else {
+      start = clamp(origin != null ? origin : start, 0, dur);
+      end = start + MIN_LOOP_REGION;
+      if (end > dur) {
+        end = dur;
+        start = dur - MIN_LOOP_REGION;
+      }
+    }
+    start = clamp(start, 0, dur);
+    end = clamp(end, 0, dur);
+  }
+
+  if (end - start < MIN_LOOP_REGION - 1e-9) return null;
+  return { start, end };
+}
+
 class TimelineGraph {
   constructor(canvas, handlers) {
     this.canvas = canvas;
@@ -105,6 +170,9 @@ class TimelineGraph {
     this.drag = null;
     this.seekDrag = false;
     this.hoverPoint = null;
+    this.loopRegion = null;
+    this.loopPreview = null;
+    this.loopDrag = null;
     this.pad = { l: 112, r: 52, t: 18, b: 32 };
     this._bind();
     this.resize();
@@ -148,7 +216,118 @@ class TimelineGraph {
 
   setSession(session) {
     this.session = session;
+    this.loopPreview = null;
+    this.loopDrag = null;
+    this._clampLoopRegionToSession();
     this.draw();
+  }
+
+  setLoopRegion(region) {
+    this.loopPreview = null;
+    if (!region) {
+      this.loopRegion = null;
+    } else {
+      let start = Number(region.start);
+      let end = Number(region.end);
+      if (!Number.isFinite(start) || !Number.isFinite(end)) {
+        this.loopRegion = null;
+      } else {
+        if (start > end) {
+          const swap = start;
+          start = end;
+          end = swap;
+        }
+        if (this.session) {
+          const dur = this.duration();
+          start = clamp(start, 0, dur);
+          end = clamp(end, 0, dur);
+        }
+        this.loopRegion = end > start ? { start, end } : null;
+      }
+    }
+    this.draw();
+  }
+
+  getLoopRegion() {
+    return copyLoopRegion(this.loopRegion);
+  }
+
+  _emitLoopRegionChange() {
+    if (this.handlers.onLoopRegionChange) {
+      this.handlers.onLoopRegionChange(this.getLoopRegion());
+    }
+  }
+
+  _setLoopRegionFromUser(region) {
+    const next = region ? copyLoopRegion(region) : null;
+    if (sameLoopRegion(this.loopRegion, next)) {
+      this.loopRegion = next;
+      return false;
+    }
+    this.loopRegion = next;
+    this._emitLoopRegionChange();
+    return true;
+  }
+
+  _clampLoopRegionToSession() {
+    if (!this.loopRegion) return;
+    if (!this.session) return;
+    const next = normalizeLoopRegion(this.loopRegion, this.duration(), { expandTiny: false });
+    if (sameLoopRegion(this.loopRegion, next)) {
+      this.loopRegion = next;
+      return;
+    }
+    this.loopRegion = next;
+    this._emitLoopRegionChange();
+  }
+
+  loopHandlePos(which) {
+    const region = this._activeLoopRegion();
+    if (!region) return null;
+    const r = this.plotRect();
+    const t = which === "start" ? region.start : region.end;
+    const x = this.xOf(t);
+    return {
+      x,
+      topY: r.y + 5,
+      axisY: r.y + r.h + 4,
+    };
+  }
+
+  hitLoopHandle(x, y) {
+    if (!this._activeLoopRegion() || !this.session) return null;
+    const r = this.plotRect();
+    const onTop = y >= r.y - 10 && y <= r.y + 18;
+    const onAxis = y >= r.y + r.h - 4 && y <= r.y + r.h + 18;
+    if (!onTop && !onAxis) return null;
+
+    const start = this.loopHandlePos("start");
+    const end = this.loopHandlePos("end");
+    const dStart = Math.abs(x - start.x);
+    const dEnd = Math.abs(x - end.x);
+    const hitStart = dStart <= LOOP_HANDLE_HIT;
+    const hitEnd = dEnd <= LOOP_HANDLE_HIT;
+    if (hitStart && hitEnd) return dStart <= dEnd ? "start" : "end";
+    if (hitStart) return "start";
+    if (hitEnd) return "end";
+    return null;
+  }
+
+  _adjustLoopHandle(which, t) {
+    if (!this.loopRegion) return;
+    const dur = this.duration();
+    if (dur < MIN_LOOP_REGION) {
+      this._setLoopRegionFromUser(null);
+      return;
+    }
+    let start = this.loopRegion.start;
+    let end = this.loopRegion.end;
+    if (which === "start") {
+      start = clamp(t, 0, end - MIN_LOOP_REGION);
+    } else {
+      end = clamp(t, start + MIN_LOOP_REGION, dur);
+    }
+    this._setLoopRegionFromUser({ start, end });
   }
 
   setSelection(layerId, curve, pointIndex) {
@@ -326,6 +505,25 @@ class TimelineGraph {
   _onDown(event) {
     if (!this.session || event.button !== 0) return;
     const { x, y } = this.localPos(event);
+
+    const handle = this.hitLoopHandle(x, y);
+    if (handle) {
+      this.loopDrag = { kind: "handle", which: handle };
+      this.canvas.style.cursor = "ew-resize";
+      this._adjustLoopHandle(handle, this.tOf(x));
+      this.draw();
+      return;
+    }
+
+    if (event.shiftKey && this.inPlot(x, y)) {
+      const t = this.tOf(x);
+      this.loopDrag = { kind: "select", origin: t, current: t };
+      this.loopPreview = { start: t, end: t };
+      this.canvas.style.cursor = "col-resize";
+      this.draw();
+      return;
+    }
+
     const playX = this.xOf(this.playhead);
     const onAxis = y >= this.plotRect().y + this.plotRect().h;
     if (onAxis || Math.abs(x - playX) <= 7 || event.altKey) {
@@ -360,6 +558,26 @@ class TimelineGraph {
   }
 
   _onMove(event) {
+    if (this.loopDrag && this.session) {
+      const { x } = this.localPos(event);
+      const t = this.tOf(x);
+      if (this.loopDrag.kind === "handle") {
+        this.canvas.style.cursor = "ew-resize";
+        this._adjustLoopHandle(this.loopDrag.which, t);
+        this.draw();
+        return;
+      }
+      if (this.loopDrag.kind === "select") {
+        this.loopDrag.current = t;
+        this.loopPreview = {
+          start: Math.min(this.loopDrag.origin, t),
+          end: Math.max(this.loopDrag.origin, t),
+        };
+        this.canvas.style.cursor = "col-resize";
+        this.draw();
+        return;
+      }
+    }
     if (this.seekDrag && this.session) {
       const { x } = this.localPos(event);
       if (this.handlers.onSeek) this.handlers.onSeek(this.tOf(x));
@@ -376,6 +594,21 @@ class TimelineGraph {
   }
 
   _onUp() {
+    if (this.loopDrag) {
+      const drag = this.loopDrag;
+      this.loopDrag = null;
+      this.loopPreview = null;
+      if (drag.kind === "select") {
+        const next = normalizeLoopRegion(null, this.duration(), {
+          expandTiny: true,
+          origin: drag.origin,
+          current: drag.current,
+        });
+        this._setLoopRegionFromUser(next);
+      }
+      this.draw();
+      return;
+    }
     if (this.seekDrag) {
       this.seekDrag = false;
       return;
@@ -386,8 +619,15 @@ class TimelineGraph {
   }
 
   _onHover(event) {
-    if (this.drag) return;
+    if (this.drag || this.seekDrag || this.loopDrag) return;
     const { x, y } = this.localPos(event);
+    const handle = this.hitLoopHandle(x, y);
+    if (handle) {
+      this.hoverPoint = null;
+      this.canvas.style.cursor = "ew-resize";
+      this.draw();
+      return;
+    }
     const hit = this.hitPoint(x, y);
     this.hoverPoint = hit;
     this.canvas.style.cursor = hit ? "grab" : this.inPlot(x, y) ? "crosshair" : "pointer";
@@ -407,8 +647,50 @@ class TimelineGraph {
     this._drawBands(ctx, r);
     this._drawGrid(ctx, r);
     this._drawAxes(ctx, r);
+    this._drawLoopRegion(ctx, r);
     for (const item of this.iterCurves()) this._drawCurve(ctx, item);
     this._drawPlayhead(ctx, r);
+    this._drawLoopHandles(ctx, r);
+  }
+
+  _activeLoopRegion() {
+    return this.loopPreview || this.loopRegion;
+  }
+
+  _drawLoopRegion(ctx, r) {
+    const region = this._activeLoopRegion();
+    if (!region) return;
+    const theme = this.theme();
+    const x1 = this.xOf(region.start);
+    const x2 = this.xOf(region.end);
+    const w = Math.max(1, x2 - x1);
+    ctx.fillStyle = withAlpha(theme.info, 0.18);
+    ctx.fillRect(x1, r.y, w, r.h);
+    ctx.strokeStyle = withAlpha(theme.primary, 0.9);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x1, r.y);
+    ctx.lineTo(x1, r.y + r.h);
+    ctx.moveTo(x2, r.y);
+    ctx.lineTo(x2, r.y + r.h);
+    ctx.stroke();
+  }
+
+  _drawLoopHandles(ctx, r) {
+    const region = this._activeLoopRegion();
+    if (!region) return;
+    const theme = this.theme();
+    const edges = [region.start, region.end];
+    for (const t of edges) {
+      const x = this.xOf(t);
+      ctx.fillStyle = theme.primary;
+      ctx.strokeStyle = theme.bg;
+      ctx.lineWidth = 1;
+      ctx.fillRect(x - 5, r.y - 1, 10, 12);
+      ctx.strokeRect(x - 5, r.y - 1, 10, 12);
+      ctx.fillRect(x - 5, r.y + r.h - 2, 10, 12);
+      ctx.strokeRect(x - 5, r.y + r.h - 2, 10, 12);
+    }
   }
 
   _drawBands(ctx, r) {

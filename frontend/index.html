@@ -149,13 +149,96 @@
                     <input class="form-check-input" id="loop-toggle" type="checkbox" />
                     <label class="form-check-label" for="loop-toggle">Loop</label>
                   </div>
+                  <button class="btn btn-outline-secondary btn-sm" id="btn-clear-loop-region" type="button" disabled>
+                    Clear region
+                  </button>
                   <span class="ms-auto font-monospace" id="time-label">0:00 / 0:00</span>
                   <span id="status-label" class="badge text-bg-secondary">Ready</span>
                 </div>
                 <p class="text-secondary small mb-0 mt-2">
                   Click the graph to add a point on the selected curve. Drag a point to reshape it.
                   Delete removes the selected point. Click the time axis, drag the playhead, or Alt-click to seek.
+                  Shift-drag on the graph to set a loop region. With Loop on, playback repeats that range.
                 </p>
+              </div>
+            </div>
+
+            <div class="card shadow-sm playlist-card mt-3">
+              <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-end">
+                <div>
+                  <div class="fw-semibold">Playlist</div>
+                  <div class="text-secondary small">Queue presets and saved sessions, then play them in order.</div>
+                </div>
+                <div class="d-flex flex-wrap gap-2 align-items-end">
+                  <div>
+                    <label class="form-label small mb-1" for="playlist-select">Load</label>
+                    <select class="form-select form-select-sm" id="playlist-select">
+                      <option value="">Load playlist…</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="form-label small mb-1" for="playlist-name">Name</label>
+                    <input class="form-control form-control-sm" id="playlist-name" type="text" maxlength="64" value="untitled" />
+                  </div>
+                  <button class="btn btn-outline-primary btn-sm" id="btn-playlist-save" type="button">Save playlist</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="row g-2 align-items-end mb-3">
+                  <div class="col-sm-4">
+                    <label class="form-label small mb-1" for="playlist-add-preset">Add preset</label>
+                    <div class="input-group input-group-sm">
+                      <select class="form-select form-select-sm" id="playlist-add-preset">
+                        <option value="">Choose preset…</option>
+                      </select>
+                      <button class="btn btn-outline-secondary" id="btn-playlist-add-preset" type="button">Add</button>
+                    </div>
+                  </div>
+                  <div class="col-sm-4">
+                    <label class="form-label small mb-1" for="playlist-add-session">Add saved session</label>
+                    <div class="input-group input-group-sm">
+                      <select class="form-select form-select-sm" id="playlist-add-session">
+                        <option value="">Choose session…</option>
+                      </select>
+                      <button class="btn btn-outline-secondary" id="btn-playlist-add-session" type="button">Add</button>
+                    </div>
+                  </div>
+                  <div class="col-sm-4">
+                    <label class="form-label small mb-1 d-none d-sm-block">&nbsp;</label>
+                    <button class="btn btn-outline-secondary btn-sm w-100" id="btn-playlist-add-current" type="button">
+                      Add current session
+                    </button>
+                  </div>
+                </div>
+                <ul id="playlist-list" class="list-group playlist-list"></ul>
+                <div class="text-secondary small mt-2" id="playlist-empty">No tracks yet. Add a preset or a saved session.</div>
+              </div>
+              <div class="card-footer">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <button class="btn btn-primary btn-sm" id="btn-playlist-play" type="button">
+                    <i class="bi bi-play-fill"></i> Play playlist
+                  </button>
+                  <button class="btn btn-outline-secondary btn-sm" id="btn-playlist-prev" type="button">
+                    <i class="bi bi-skip-start-fill"></i> Previous
+                  </button>
+                  <button class="btn btn-outline-secondary btn-sm" id="btn-playlist-next" type="button">
+                    Next <i class="bi bi-skip-end-fill"></i>
+                  </button>
+                  <div class="form-check mb-0 ms-1">
+                    <input class="form-check-input" id="playlist-shuffle" type="checkbox" />
+                    <label class="form-check-label" for="playlist-shuffle">Shuffle</label>
+                  </div>
+                  <div class="form-check mb-0">
+                    <input class="form-check-input" id="playlist-loop" type="checkbox" />
+                    <label class="form-check-label" for="playlist-loop">Loop playlist</label>
+                  </div>
+                  <button class="btn btn-outline-secondary btn-sm ms-lg-auto" id="btn-playlist-export-tracks" type="button">
+                    Export tracks
+                  </button>
+                  <button class="btn btn-outline-secondary btn-sm" id="btn-playlist-export-combined" type="button">
+                    Export combined WAV
+                  </button>
+                </div>
               </div>
             </div>
           </div>
